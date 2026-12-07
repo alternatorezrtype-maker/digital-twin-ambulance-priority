@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Digital Twin Traffic Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: control-room console, precise and calm, night city.
+   IDEA: a traffic management centre's live digital-twin screen.
+   PICTURE: the 3D city grid itself, with live V2V/V2I/V2X links drawn over it.
+   COLOUR and TYPE: deep night navy, cyan V2V, lime V2I, red V2X/ambulance; Space Grotesk + Inter.
+   LAYOUT: thin title strip, 3D view left with side console right, explainer band below. */
+:root{color-scheme:dark;--bg:#0a0e1a;--pan:#111729;--pan2:#161e35;--line:#24304d;--ink:#e7ecf7;--mut:#97a3bf;--cy:#38e1ff;--li:#b6f26a;--rd:#ff4d5e;--am:#ffc24b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding:12px max(2vw,14px);border-bottom:1px solid var(--line);background:#0d1324}
+header h1{font-size:clamp(18px,2.2vw,24px);font-weight:700}
+header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.clock{display:flex;gap:14px;font-size:13px;color:var(--mut)}.clock b{color:var(--ink);font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100vh - 66px);min-height:560px}
+.view{position:relative;background:#cfdbe6;overflow:hidden}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.ov{position:absolute;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.ov>*{pointer-events:auto}
+.tl{top:10px;left:10px}.tr{top:10px;right:10px}.bl{left:10px;bottom:10px;max-width:min(360px,calc(100% - 20px))}.br{right:10px;bottom:10px;font-size:12px;background:rgba(13,19,36,.8);color:#e7ecf7;padding:4px 10px;border-radius:999px}
+.chip{background:rgba(13,19,36,.85);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%}
+.cam button{background:rgba(13,19,36,.88);border:1px solid var(--line);color:var(--ink);padding:7px 11px;border-radius:8px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+.cam button[aria-pressed=true]{border-color:var(--cy);color:var(--cy)}
+.card{background:rgba(13,19,36,.92);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+.card h3{font-size:15px;margin-bottom:4px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0}.card dt{color:var(--mut)}.card dd{margin:0}
+.panel{background:var(--pan);border-left:1px solid var(--line);overflow-y:auto;padding:4px 0 20px}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line)}
+.sec h2{font-size:14px;font-weight:600;color:var(--mut);margin-bottom:8px}
+.row{display:flex;align-items:center;gap:10px;margin:6px 0;flex-wrap:wrap}
+.row label{flex:1;font-size:14px}
+.row output{font-variant-numeric:tabular-nums;color:var(--cy);min-width:44px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--cy);height:28px}
+button.b{background:var(--pan2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 12px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:40px}
+button.b:hover{border-color:#3a4a73}button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button.pri{background:var(--rd);border-color:var(--rd);color:#fff;font-weight:600;flex:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--mut);padding:9px 6px;font:500 13px Inter,sans-serif;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--pan2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--cy)}
+.tg{display:flex;align-items:center;gap:10px;font-size:14px;padding:5px 0;cursor:pointer}
+.tg input{width:18px;height:18px;accent-color:var(--cy)}
+.pres{display:flex;gap:6px}.pres button{flex:1}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat div{background:var(--pan2);border-radius:8px;padding:8px 10px}
+.stat span{display:block;color:var(--mut);font-size:12px}
+.stat b{font:600 19px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.amb{font-size:13px;color:var(--mut);margin-top:8px;min-height:38px}
+.amb b{color:var(--ink)}
+.fig{position:relative;height:120px;margin-top:6px}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.lg{display:flex;gap:12px;font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--mut);font-weight:500;text-align:left;padding:4px 4px;border-bottom:1px solid var(--line)}
+td{padding:4px;border-bottom:1px solid #1b2440}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.cmp{font-size:13px;margin:8px 0;color:var(--li)}
+.log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);max-height:170px;overflow:auto}
+.log div{padding:1px 0}.log .x{color:#ff8b96}.log .i{color:var(--li)}
+.empty{color:var(--mut);font-size:13px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band h2{font-size:clamp(24px,3vw,34px);margin-bottom:10px;text-wrap:balance}
+.band>p{color:var(--mut);max-width:70ch}
+.arch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+.arch div{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px}
+.arch h3{font-size:16px;margin-bottom:6px}.arch p{margin:0;color:var(--mut);font-size:14px}
+.arch div:nth-child(1){border-top:3px solid var(--cy)}.arch div:nth-child(2){border-top:3px solid var(--li)}.arch div:nth-child(3){border-top:3px solid var(--am)}.arch div:nth-child(4){border-top:3px solid var(--rd)}
+.alg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.alg h3{font-size:16px;margin:10px 0 4px}.alg p{margin:0;color:var(--mut);font-size:14px}
+code{background:var(--pan2);padding:1px 5px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}
+.err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:20px;color:var(--mut)}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.view{height:62vh;min-height:380px}.panel{border-left:0;border-top:1px solid var(--line)}.arch{grid-template-columns:1fr 1fr}.alg{grid-template-columns:1fr}}
+@media(max-width:520px){.arch{grid-template-columns:1fr}.br{display:none}}
+.cm{display:grid;gap:6px}
+.cmrow{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--pan2);cursor:pointer}
+.cmrow input{width:18px;height:18px;accent-color:var(--cy);margin-top:2px;flex:none}
+.cmrow b{display:block;font-size:14px}.cmrow span{font-size:12px;color:var(--mut)}
+.mstat{font-size:13px;padding:8px 10px;border-radius:8px;margin-bottom:8px;font-weight:600}
+.mstat.off{background:#2a2113;color:#ffc24b}.mstat.on{background:#0f2a33;color:#38e1ff}.mstat.part{background:#1d2a14;color:#b6f26a}
+.note{font-size:12px;color:var(--mut);margin:6px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Digital Twin Traffic Management: V2V · V2I · V2X · Ambulance Priority</h1>
+    <p>Live 3D twin of a 3×3 signalised city grid with left-hand (Indian) traffic</p>
+  </div>
+  <div class="clock"><span>Sim time <b id="clk">00:00</b></span><span>Status <b id="stt">Running</b></span></div>
+</header>
+
+<main class="app">
+  <div class="view" id="view">
+    <canvas id="c" aria-label="3D traffic simulation"></canvas>
+    <div class="ov tl">
+      <span class="chip" id="modeChip" style="font-weight:600">Normal traffic: no communication</span>
+      <span class="chip"><i class="dot" style="background:#ffc21a"></i>V2V</span>
+      <span class="chip"><i class="dot" style="background:#2fd2ff"></i>V2I</span>
+      <span class="chip"><i class="dot" style="background:var(--rd)"></i>V2X / emergency</span>
+      <span class="chip"><i class="dot" style="background:#ff4d5e55;border:1px solid var(--rd)"></i>Green corridor</span>
+    </div>
+    <div class="ov tr cam" id="cam">
+      <button data-v="street" aria-pressed="true">Street view</button>
+      <button data-v="orbit" aria-pressed="false">Orbit</button>
+      <button data-v="top" aria-pressed="false">Top view</button>
+      <button data-v="follow" aria-pressed="false">Follow ambulance</button>
+    </div>
+    <div class="ov bl"><div class="card" id="sel" hidden></div></div>
+    <div class="ov br">Drag to orbit · scroll to zoom · click a vehicle to inspect it</div>
+    <div class="err" id="err">The 3D library could not load. Check your internet connection and reload.</div>
+  </div>
+
+  <aside class="panel">
+    <div class="sec">
+      <h2>Simulation</h2>
+      <div class="row"><button class="b" id="play">Pause</button><button class="b" id="reset">Reset</button></div>
+      <div class="row"><label for="spd">Speed</label><output id="spdv">1.0×</output></div>
+      <input type="range" id="spd" min="0.5" max="4" step="0.5" value="1">
+      <div class="row"><label for="dens">Vehicles on network</label><output id="densv">45</output></div>
+      <input type="range" id="dens" min="10" max="100" step="5" value="45">
+      <div class="pres"><button class="b" data-d="20">Light</button><button class="b" data-d="45">Normal</button><button class="b" data-d="85">Rush hour</button></div>
+    </div>
+
+    <div class="sec">
+      <h2>Signal control</h2>
+      <div class="seg" id="sigmode"><button data-m="fixed" aria-pressed="false">Fixed-time</button><button data-m="adapt" aria-pressed="true">Adaptive (V2I)</button></div>
+      <p class="note" id="sigNote">Adaptive timing needs V2I. While V2I is off, signals run fixed-time.</p>
+    </div>
+
+    <div class="sec">
+      <h2>Emergency vehicle</h2>
+      <label class="tg"><input type="checkbox" id="auto"> Auto-dispatch every 60 s</label>
+      <div class="row"><button class="b pri" id="disp">Dispatch ambulance</button></div>
+      <div class="amb" id="ambs">No ambulance active. The hospital is at the east gate.</div>
+    </div>
+
+    <div class="sec">
+      <h2>Connected-vehicle communication</h2>
+      <div class="mstat off" id="mstat">Normal traffic: drivers rely only on what they see and hear</div>
+      <div class="cm">
+        <label class="cmrow"><input type="checkbox" id="cv2v"><div><b>V2V: vehicle to vehicle</b><span>Even platoons that start and brake together, disciplined lanes, no filtering or honking</span></div></label>
+        <label class="cmrow"><input type="checkbox" id="cv2i"><div><b>V2I: vehicle to signals</b><span>Adaptive signals, and drivers glide in on green instead of stopping and starting</span></div></label>
+        <label class="cmrow"><input type="checkbox" id="cv2x"><div><b>V2X: ambulance to everyone</b><span>Green corridor, warnings 80 m ahead, live rerouting by the control centre</span></div></label>
+      </div>
+      <div class="row"><button class="b" id="allOn">All on</button><button class="b" id="allOff">All off</button></div>
+      <label class="tg"><input type="checkbox" id="autoComm" checked> Switch all on automatically when an ambulance is dispatched, and restore when it arrives</label>
+      <label class="tg"><input type="checkbox" id="sLinks" checked> Show communication links</label>
+    </div>
+
+    <div class="sec">
+      <h2>Live metrics</h2>
+      <div class="stat">
+        <div><span>Vehicles</span><b id="mVeh">0</b></div>
+        <div><span>Avg speed</span><b id="mSpd">0</b></div>
+        <div><span>Queued now</span><b id="mQ">0</b></div>
+        <div><span>Avg wait / trip</span><b id="mWait">–</b></div>
+        <div><span>V2V msg/s</span><b id="mV2V">0</b></div>
+        <div><span>V2I msg/s</span><b id="mV2I">0</b></div>
+        <div><span>V2X msg/s</span><b id="mV2X">0</b></div>
+        <div><span>Trips done</span><b id="mTr">0</b></div>
+      </div>
+      <div class="fig"><canvas id="chart"></canvas></div>
+      <div class="lg"><span style="color:var(--am)">■ Queued vehicles</span><span style="color:var(--cy)">■ Avg speed</span><span>last 3 min</span></div>
+    </div>
+
+    <div class="sec">
+      <h2>Ambulance trips</h2>
+      <div class="cmp" id="cmp"></div>
+      <div id="tripsWrap"><p class="empty">Dispatch ambulances with communication on and off to compare trip times. To test without communication, untick the automatic switch first.</p></div>
+      <div class="row"><button class="b" id="copy">Copy results as CSV</button><span id="copied" class="empty"></span></div>
+    </div>
+
+    <div class="sec">
+      <h2>Event log</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+</main>
+
+<section class="band">
+  <h2>How the twin works</h2>
+  <p>Every vehicle, signal and roadside unit is a live object in the twin. Vehicles broadcast their state; signals and the management centre act on that data in real time.</p>
+  <div class="arch">
+    <div><h3>1 · Physical layer</h3><p>Vehicles with car-following, signals with phases, roadside units (RSUs) at every junction, hospital and control centre.</p></div>
+    <div><h3>2 · Communication</h3><p>V2V beacons within 40 m (arcs to each car's two nearest neighbours), V2I messages to RSUs within 50 m, V2X alerts from the ambulance to vehicles, signals and the cloud.</p></div>
+    <div><h3>3 · Digital twin</h3><p>Live queue counts per approach and per road segment. Rerouting uses these counts, and you can test what-if scenarios before deploying them.</p></div>
+    <div><h3>4 · Control</h3><p>Adaptive green times, dynamic Dijkstra routing for the ambulance, predictive signal pre-emption and vehicles yielding to the left.</p></div>
+  </div>
+  <div class="alg">
+    <div><h3>Normal vs connected traffic</h3><p>With communication off, traffic behaves like Bengaluru: cars, autos and two-wheelers use both lanes, two-wheelers filter between lanes to the front, autos cut in and stop for passengers, drivers react 0.8–1.6 s late and brake hard, creep past stop lines, make U-turns, and honk down a stuck queue. With V2V, vehicles drive as even platoons that start and brake together. With V2I, signal timing is broadcast to drivers, so they glide in on green instead of stopping. With V2X, the ambulance gets its corridor while other traffic stays messy. With all three on, traffic flows smoothly and pulls aside in sync.</p></div>
+    <div><h3>Predictive green corridor</h3><p>For each signal on the ambulance route, ETA = distance ÷ 14 m/s. When ETA &lt; 9 s, the RSU pre-empts that signal to green for the ambulance's approach, after a safe yellow and all-red. Signals that are 9–30 s away are marked as planned (amber ring).</p></div>
+    <div><h3>Dynamic routing</h3><p>Edge cost = travel time + 1.5 s × queued vehicles on that edge (+5 s per signal when V2X is off, because the control centre has no live data). The route is re-planned at every junction from live twin data.</p></div>
+    <div><h3>Adaptive signals (V2I)</h3><p>Green time = clamp(6 + 1.6 × queue, 6, 28) s. If the current approach has no queue and the cross street does, the green ends after a 5 s minimum (gap-out). Fixed-time mode runs a 14 s green, 3 s yellow and 1.2 s all-red.</p></div>
+    <div><h3>Collision-free junctions (V2I reservation)</h3><p>Before entering a junction, each vehicle asks the RSU whether its turn path stays at least 3.6 m from every vehicle already inside. If not, it waits at the stop line. At a pre-empted junction, no vehicle may start a move that crosses the ambulance's path. Cars that pulled over move back only when the lane beside them is clear.</p></div>
+    <div><h3>V2V car following</h3><p>Each vehicle keeps a safe gap using v = min(v<sub>max</sub>, √(2·6·gap)) from its leader's broadcast position. It accelerates at up to 3.5 m/s² and brakes at up to 14 m/s².</p></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+if(typeof THREE==='undefined'||!THREE.OrbitControls){$('err').style.display='grid';throw new Error('three missing');}
+
+/* ---------- constants & state ---------- */
+const SP=100,H=12,L=3.4,RW=18,PRE=9,PLAN=30;
+let simT=0,paused=false,speed=1,density=45,adaptive=true,autoD=false,lastDisp=-999;
+const comm={v2v:false,v2i:false,v2x:false};let autoComm=true,savedComm=null;
+let tripsDone=0,vehN=0,ambN=0,spawnT=0,histT=0,camMode='street',selected=null;
+const cars=[],trips=[],ambTrips=[],hist=[],logs=[];
+let segMap={},turnFrom={},qSeg={},prevPre=new Set();
+let rates={v2v:0,v2i:0,v2x:0},totalMsgs=0;
+
+/* ---------- road network ---------- */
+const nodes=[],key={};
+function addNode(x,z,inner){const n={id:nodes.length,x,z,inner,nb:[],sig:null,q:[0,0],name:''};nodes.push(n);key[x+','+z]=n.id;return n;}
+const cs=[-1,0,1];
+cs.forEach(j=>cs.forEach(i=>{const n=addNode(i*SP,j*SP,true);n.name='ABC'[j+1]+(i+2);}));
+cs.forEach((k,ix)=>{addNode(-2*SP,k*SP,false).name='Gate W'+(ix+1);addNode(2*SP,k*SP,false).name='Gate E'+(ix+1);addNode(k*SP,-2*SP,false).name='Gate N'+(ix+1);addNode(k*SP,2*SP,false).name='Gate S'+(ix+1);});
+const edges=[];
+nodes.forEach(n=>[[SP,0],[0,SP]].forEach(([dx,dz])=>{const m=key[(n.x+dx)+','+(n.z+dz)];if(m!==undefined){const o=nodes[m];if(n.inner||o.inner){n.nb.push(o.id);o.nb.push(n.id);edges.push([n.id,o.id]);}}}));
+const hosp=key['200,0'];nodes[hosp].name='Hospital';
+const gates=nodes.filter(n=>!n.inner).map(n=>n.id);
+const sk=(a,b)=>a+'>'+b;
+const axisOf=(a,b)=>nodes[a].x===nodes[b].x?0:1;
+const segStart=a=>nodes[a].inner?H:0, segEnd=b=>nodes[b].inner?SP-H:SP;
+
+/* ---------- three.js scene ---------- */
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+{const cv=document.createElement('canvas');cv.width=4;cv.height=256;const x=cv.getContext('2d');const g=x.createLinearGradient(0,0,0,256);
+ g.addColorStop(0,'#6f9fd6');g.addColorStop(.45,'#b9d2ea');g.addColorStop(.75,'#e9eef2');g.addColorStop(1,'#f3f1ea');x.fillStyle=g;x.fillRect(0,0,4,256);
+ const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;scene.background=t;}
+scene.fog=new THREE.Fog(0xdfe7ee,480,1150);
+const camera=new THREE.PerspectiveCamera(46,1,1,2500);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=1.5;controls.minDistance=15;controls.maxDistance=900;
+const CAMS={street:[[-6,46,222],[0,0,10]],orbit:[[210,190,270],[0,0,0]],top:[[0,520,1],[0,0,0]]};
+function setCam(v){const c=CAMS[v];camera.position.set(...c[0]);controls.target.set(...c[1]);}
+setCam('street');
+const fatMats=[];
+const view=$('view');
+const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();fatMats.forEach(m=>m.resolution.set(w,h));});ro.observe(view);
+
+scene.add(new THREE.HemisphereLight(0xdfeeff,0x8a8f80,0.75));
+const sun=new THREE.DirectionalLight(0xfff4e0,1.25);sun.position.set(-180,260,140);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-280,right:280,top:280,bottom:-280,near:50,far:700});sun.shadow.bias=-.0006;scene.add(sun);
+
+const std=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o||{}));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),std(0x8d9a7c,{roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const plaza=new THREE.Mesh(new THREE.PlaneGeometry(440,440),std(0x9c9e98,{roughness:1}));plaza.rotation.x=-Math.PI/2;plaza.position.y=.02;plaza.receiveShadow=true;scene.add(plaza);
+const roadMat=std(0x3b3e44,{roughness:.95}),jMat=std(0x41444b,{roughness:.95}),walkMat=std(0xaeada6),hedgeMat=std(0x4f7a3a,{roughness:1}),curbMat=std(0xe0ded8);
+const corr={};
+const corrMat=new THREE.MeshBasicMaterial({color:0xff3b4f,transparent:true,opacity:.32,depthWrite:false});
+const dummy=new THREE.Object3D(),markMat=new THREE.MeshBasicMaterial({color:0xf2f2f2});
+const dashes=[],edgeLines=[],hedges=[],treesP=[],walks=[];
+edges.forEach(([a,b])=>{const A=nodes[a],B=nodes[b],ax=A.z===B.z,dx=(B.x-A.x)/SP,dz=(B.z-A.z)/SP,mx=(A.x+B.x)/2,mz=(A.z+B.z)/2;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(ax?SP:RW,.2,ax?RW:SP),roadMat);m.position.set(mx,.1,mz);m.receiveShadow=true;scene.add(m);
+  const c=new THREE.Mesh(new THREE.PlaneGeometry(ax?SP:RW,ax?RW:SP),corrMat);c.rotation.x=-Math.PI/2;c.position.set(mx,.34,mz);c.visible=false;scene.add(c);corr[sk(a,b)]=c;corr[sk(b,a)]=c;
+  const s0=A.inner?H+3:4,s1=B.inner?SP-H-3:SP-4,len=s1-s0;
+  hedges.push([A.x+dx*(s0+len/2),A.z+dz*(s0+len/2),ax,len]);
+  const w0=A.inner?RW/2+2:0,w1=B.inner?SP-RW/2-2:SP,wm=(w0+w1)/2;
+  for(const side of[-1,1]){walks.push([A.x+dx*wm+dz*side*(RW/2+2.2),A.z+dz*wm-dx*side*(RW/2+2.2),ax,w1-w0]);
+    for(let s=H+2;s<SP-H-2;s+=7)dashes.push([A.x+dx*s+dz*side*5.6,A.z+dz*s-dx*side*5.6,ax]);
+    edgeLines.push([A.x+dx*SP/2+dz*side*(RW/2-.6),A.z+dz*SP/2-dx*side*(RW/2-.6),ax,len+6]);
+    for(let s=(A.inner?H+8:6);s<(B.inner?SP-H-6:SP-4);s+=13)treesP.push([A.x+dx*s+dz*side*(RW/2+3.4),A.z+dz*s-dx*side*(RW/2+3.4)]);}});
+function inst(geo,mat,list,fn,shadow){const im=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((d,i)=>{fn(d);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);});if(shadow){im.castShadow=true;im.receiveShadow=true;}scene.add(im);return im;}
+inst(new THREE.BoxGeometry(.3,.05,3),markMat,dashes,d=>{dummy.position.set(d[0],.24,d[1]);dummy.rotation.set(0,d[2]?Math.PI/2:0,0);dummy.scale.set(1,1,1);});
+inst(new THREE.BoxGeometry(.3,.05,1),markMat,edgeLines,d=>{dummy.position.set(d[0],.24,d[1]);dummy.rotation.set(0,d[2]?Math.PI/2:0,0);dummy.scale.set(1,1,d[3]);});
+inst(new THREE.BoxGeometry(1,1,1),curbMat,hedges,d=>{dummy.position.set(d[0],.35,d[1]);dummy.rotation.set(0,d[2]?Math.PI/2:0,0);dummy.scale.set(2.2,.5,d[3]);});
+inst(new THREE.BoxGeometry(1,1,1),hedgeMat,hedges,d=>{dummy.position.set(d[0],.95,d[1]);dummy.rotation.set(0,d[2]?Math.PI/2:0,0);dummy.scale.set(1.5,.9,d[3]-1);},true);
+inst(new THREE.BoxGeometry(1,1,1),walkMat,walks,d=>{dummy.position.set(d[0],.18,d[1]);dummy.rotation.set(0,d[2]?Math.PI/2:0,0);dummy.scale.set(4.4,.36,Math.max(1,d[3]));},false);
+inst(new THREE.CylinderGeometry(.25,.35,3,6),std(0x6b4f35),treesP,d=>{dummy.position.set(d[0],1.5,d[1]);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);},true);
+const tGreens=[0x4d7d38,0x5a8a3c,0x3f6e31];
+tGreens.forEach((g,k)=>{const sub=treesP.filter((_,i)=>i%3===k);inst(new THREE.IcosahedronGeometry(2.1,1),std(g,{roughness:1,flatShading:true}),sub,d=>{dummy.position.set(d[0],4.2,d[1]);dummy.rotation.set(0,d[0],0);const s=.85+((d[0]*7+d[1]*3)%10+10)%10/25;dummy.scale.set(s,s*1.1,s);},true);});
+// junctions, zebra crossings, stop lines
+const zebras=[],stops=[];
+nodes.filter(n=>n.inner).forEach(n=>{const m=new THREE.Mesh(new THREE.BoxGeometry(RW+4,.24,RW+4),jMat);m.position.set(n.x,.12,n.z);m.receiveShadow=true;scene.add(m);
+  n.nb.forEach(o=>{const M=nodes[o],dx=(n.x-M.x)/SP,dz=(n.z-M.z)/SP;
+    for(let k=-6;k<=6;k+=1.6)zebras.push([n.x-dx*(RW/2+3.2)+dz*k,n.z-dz*(RW/2+3.2)-dx*k,dz!==0]);
+    stops.push([n.x-dx*H+dz*4.5,n.z-dz*H-dx*4.5,dz!==0]);});});
+inst(new THREE.BoxGeometry(.8,.05,2.6),markMat,zebras,d=>{dummy.position.set(d[0],.27,d[1]);dummy.rotation.set(0,d[2]?0:Math.PI/2,0);dummy.scale.set(1,1,1);});
+inst(new THREE.BoxGeometry(8.4,.05,.5),markMat,stops,d=>{dummy.position.set(d[0],.27,d[1]);dummy.rotation.set(0,d[2]?0:Math.PI/2,0);dummy.scale.set(1,1,1);});
+
+function label(text,col,w){const cv=document.createElement('canvas');cv.width=512;cv.height=110;const x=cv.getContext('2d');
+  x.fillStyle='rgba(255,255,255,.92)';x.beginPath();x.moveTo(55,8);x.arcTo(504,8,504,102,46);x.arcTo(504,102,8,102,46);x.arcTo(8,102,8,8,46);x.arcTo(8,8,504,8,46);x.fill();
+  x.font='600 52px "Space Grotesk",Inter,sans-serif';x.fillStyle=col||'#16203a';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,58);
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false}));sp.scale.set(w||18,(w||18)*110/512,1);return sp;}
+
+// signals, RSUs
+const poleMat=std(0x5d636e,{metalness:.5,roughness:.5}),headMat=std(0x1a1d24);
+const ringGeo=new THREE.RingGeometry(13,14.8,56);
+nodes.filter(n=>n.inner).forEach(n=>{
+  n.sig={ph:Math.random()<.5?0:1,st:'G',t:Math.random()*10,dur:14,pre:null};n.heads=[];
+  n.nb.forEach(m=>{const M=nodes[m],dx=(n.x-M.x)/SP,dz=(n.z-M.z)/SP;
+    const px=n.x-dx*(H+2)+dz*(RW/2+3),pz=n.z-dz*(H+2)-dx*(RW/2+3);
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,7,8),poleMat);p.position.set(px,3.5,pz);p.castShadow=true;scene.add(p);
+    const h=new THREE.Mesh(new THREE.BoxGeometry(1,2.4,1),headMat);h.position.set(px,7.4,pz);h.castShadow=true;scene.add(h);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.6,12,10),new THREE.MeshBasicMaterial({color:0xff3344}));lamp.position.set(px-dx*.6,7.4,pz-dz*.6);scene.add(lamp);
+    n.heads.push({ax:dz!==0?0:1,lamp});});
+  const rx=n.x-(RW/2+6),rz=n.z-(RW/2+6);
+  const rp=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,11,8),poleMat);rp.position.set(rx,5.5,rz);rp.castShadow=true;scene.add(rp);
+  const ant=new THREE.Mesh(new THREE.ConeGeometry(.9,2,10),std(0x29c6ff,{emissive:0x0a4a66}));ant.position.set(rx,12,rz);scene.add(ant);
+  n.rsu=new THREE.Vector3(rx,12.5,rz);
+  const lb=label('RSU '+n.name,'#16203a',15);lb.position.set(rx,16.5,rz);scene.add(lb);
+  n.ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0x3dff7a,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));n.ring.rotation.x=-Math.PI/2;n.ring.position.set(n.x,.42,n.z);n.ring.visible=false;scene.add(n.ring);
+});
+
+// buildings with window facades
+function facade(base,win,cols,rows,lit){const cv=document.createElement('canvas');cv.width=128;cv.height=128;const x=cv.getContext('2d');x.fillStyle=base;x.fillRect(0,0,128,128);
+  const cw=128/cols,rh=128/rows;for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){x.fillStyle=Math.random()<lit?'#f6f1dc':win;x.fillRect(i*cw+cw*.14,j*rh+rh*.18,cw*.72,rh*.62);}
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+const facs=[facade('#9fb6cc','#5d7d9e',4,4,.04),facade('#c9c2b4','#6d7782',4,4,.05),facade('#7f97ad','#3e5a77',2,8,.02),facade('#dcdad3','#8b9aa8',4,3,.06),facade('#5f7891','#33495f',4,6,.03)];
+const roofMat=std(0x8e9196);const bGeo=new THREE.BoxGeometry(1,1,1);
+function tower(x,z,w,d,h,fi,shadow){const t=facs[fi%facs.length].clone();t.needsUpdate=true;t.repeat.set(Math.max(1,Math.round(w/9)),Math.max(1,Math.round(h/9)));
+  const tz=t.clone();tz.needsUpdate=true;tz.repeat.set(Math.max(1,Math.round(d/9)),Math.max(1,Math.round(h/9)));
+  const mx=std(0xffffff,{map:t,roughness:.35,metalness:.25}),mz=std(0xffffff,{map:tz,roughness:.35,metalness:.25});
+  const m=new THREE.Mesh(bGeo,[mz,mz,roofMat,roofMat,mx,mx]);m.scale.set(w,h,d);m.position.set(x,h/2,z);if(shadow){m.castShadow=true;m.receiveShadow=true;}scene.add(m);return m;}
+const xs=[-200,-100,0,100,200];
+for(let bi=0;bi<4;bi++)for(let bj=0;bj<4;bj++){
+  if(bi===0&&bj===0)continue;
+  const pad=RW/2+7,x0=xs[bi]+pad,x1=xs[bi+1]-pad,z0=xs[bj]+pad,z1=xs[bj+1]-pad,cw=(x1-x0)/2,cd=(z1-z0)/2;
+  const central=(bi===1||bi===2)&&(bj===1||bj===2);
+  for(let u=0;u<2;u++)for(let v=0;v<2;v++){
+    if(!central&&Math.random()<.2)continue;
+    const h=(central?18:10)+Math.random()*(central?34:22),w=cw-3-Math.random()*7,d=cd-3-Math.random()*7;
+    tower(x0+cw*(u+.5),z0+cd*(v+.5),w,d,h,bi*4+bj+u+v,true);}}
+// skyline ring
+for(let i=0;i<70;i++){const a=i/70*Math.PI*2+Math.random()*.05,r=330+Math.random()*190,x=Math.cos(a)*r,z=Math.sin(a)*r;
+  if(Math.abs(x)<240&&Math.abs(z)<240)continue;
+  const tall=z<0?1.25:1;tower(x,z,22+Math.random()*24,22+Math.random()*24,(45+Math.random()*130)*tall,i,false);}
+// traffic management centre (twin server)
+const tmc=new THREE.Vector3(-150,70,-150);
+{tower(-150,-150,26,26,58,2,true);
+ const a=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,12,8),poleMat);a.position.set(-150,64,-150);scene.add(a);
+ const s=new THREE.Mesh(new THREE.SphereGeometry(2.4,16,12),new THREE.MeshBasicMaterial({color:0xff4d5e}));s.position.copy(tmc);scene.add(s);
+ const lb=label('Traffic Mgmt Centre','#16203a',44);lb.position.set(-150,80,-150);scene.add(lb);}
+// hospital
+{const hb=new THREE.Mesh(bGeo,std(0xf1f3f6,{roughness:.6}));hb.scale.set(30,24,56);hb.position.set(240,12,0);hb.castShadow=true;hb.receiveShadow=true;scene.add(hb);
+ const rc=new THREE.MeshBasicMaterial({color:0xe8132e});
+ const c1=new THREE.Mesh(bGeo,rc);c1.scale.set(14,.6,4);c1.position.set(240,24.4,0);scene.add(c1);
+ const c2=new THREE.Mesh(bGeo,rc);c2.scale.set(4,.6,14);c2.position.set(240,24.5,0);scene.add(c2);
+ const c3=new THREE.Mesh(bGeo,rc);c3.scale.set(.4,8,2.4);c3.position.set(224.8,16,0);scene.add(c3);const c4=new THREE.Mesh(bGeo,rc);c4.scale.set(.4,2.4,8);c4.position.set(224.8,16,0);scene.add(c4);
+ const lb=label('City Hospital','#c8102e',34);lb.position.set(240,34,0);scene.add(lb);
+ const dr=new THREE.Mesh(new THREE.BoxGeometry(26,.2,RW),roadMat);dr.position.set(212,.1,0);dr.receiveShadow=true;scene.add(dr);}
+
+// link arcs (thick, glowing where supported)
+const FAT=!!(THREE.LineSegments2&&THREE.LineMaterial&&THREE.LineSegmentsGeometry);
+function mkLines(col,max){
+  if(FAT){const g=new THREE.LineSegmentsGeometry();g.setPositions(new Float32Array(max*6));
+    const core=new THREE.LineSegments2(g,new THREE.LineMaterial({color:col,linewidth:2.6,transparent:true,opacity:.95,depthWrite:false}));
+    const glow=new THREE.LineSegments2(g,new THREE.LineMaterial({color:col,linewidth:9,transparent:true,opacity:.22,depthWrite:false}));
+    core.frustumCulled=glow.frustumCulled=false;core.renderOrder=3;glow.renderOrder=2;scene.add(glow);scene.add(core);fatMats.push(core.material,glow.material);
+    const buf=g.attributes.instanceStart.data;return {fat:true,g,arr:buf.array,buf,n:0,max,objs:[core,glow]};}
+  const g=new THREE.BufferGeometry();const arr=new Float32Array(max*6);g.setAttribute('position',new THREE.BufferAttribute(arr,3));g.setDrawRange(0,0);
+  const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.9,depthWrite:false}));l.frustumCulled=false;scene.add(l);return {g,arr,n:0,max,objs:[l]};}
+const LV2V=mkLines(0xffc21a,4000),LV2I=mkLines(0x2fd2ff,3000),LV2X=mkLines(0xff3b4f,2000);
+function seg(L_,x1,y1,z1,x2,y2,z2){if(L_.n>=L_.max)return;const i=L_.n*6,a=L_.arr;a[i]=x1;a[i+1]=y1;a[i+2]=z1;a[i+3]=x2;a[i+4]=y2;a[i+5]=z2;L_.n++;}
+function arc(L_,x1,y1,z1,x2,y2,z2,hk){const d=Math.hypot(x2-x1,z2-z1),h=(hk||.32)*d+2,N=10;let px=x1,py=y1,pz=z1;
+  for(let i=1;i<=N;i++){const t=i/N,x=x1+(x2-x1)*t,z=z1+(z2-z1)*t,y=y1+(y2-y1)*t+4*h*t*(1-t);seg(L_,px,py,pz,x,y,z);px=x;py=y;pz=z;}}
+function flush(L_,show){if(L_.fat){L_.buf.needsUpdate=true;L_.g.instanceCount=show?L_.n:0;L_.objs.forEach(o=>o.visible=show&&L_.n>0);}
+  else{L_.g.setDrawRange(0,show?L_.n*2:0);L_.g.attributes.position.needsUpdate=true;}L_.n=0;}
+
+const selRing=new THREE.Mesh(new THREE.RingGeometry(4.2,4.9,40),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false}));selRing.rotation.x=-Math.PI/2;selRing.visible=false;scene.add(selRing);
+
+/* ---------- vehicles ---------- */
+const bodyGeo=new THREE.BoxGeometry(2.1,.72,4.5),cabGeo=new THREE.BoxGeometry(1.82,.62,2.4),roofGeo=new THREE.BoxGeometry(1.7,.1,2.05),wheelGeo=new THREE.CylinderGeometry(.4,.4,.32,14);
+wheelGeo.rotateZ(Math.PI/2);
+const glass=std(0x1c2838,{roughness:.12,metalness:.6}),tyre=std(0x151515,{roughness:.9});
+const carMats=[0xf4f5f7,0xb8bcc3,0x24272d,0xc8212b,0x2a5ea8,0xf2c21b,0xe2702a,0x6b7280,0x2f8f83].map(c=>std(c,{roughness:.32,metalness:.55}));
+const tailMat=new THREE.MeshBasicMaterial({color:0xff2233}),headLMat=new THREE.MeshBasicMaterial({color:0xfff6d8});
+const discGeo=new THREE.CircleGeometry(3.6,40),haloGeo=new THREE.RingGeometry(3.1,3.6,48),halo2Geo=new THREE.RingGeometry(2.2,2.38,40);
+function glowMat(c,o){return new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});}
+const discC=glowMat(0x18aef5,.38),haloC=glowMat(0x1ec8ff,1),discR=glowMat(0xff2a44,.38),haloR=glowMat(0xff2a44,1);
+const wifiTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.strokeStyle='#ffc21a';x.fillStyle='#ffc21a';x.lineCap='round';x.shadowColor='#ffd75a';x.shadowBlur=14;x.lineWidth=11;
+  [22,42,62].forEach(r=>{x.beginPath();x.arc(64,100,r,Math.PI*1.25,Math.PI*1.75);x.stroke();});x.beginPath();x.arc(64,100,9,0,7);x.fill();const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t;})();
+const wifiMat=new THREE.SpriteMaterial({map:wifiTex,depthWrite:false,transparent:true});
+function addGlow(g,disc,halo,sc){const gg=new THREE.Group();const d=new THREE.Mesh(discGeo,disc);d.rotation.x=-Math.PI/2;d.position.y=.3;gg.add(d);
+  const h=new THREE.Mesh(haloGeo,halo);h.rotation.x=-Math.PI/2;h.position.y=.31;gg.add(h);
+  const h2=new THREE.Mesh(halo2Geo,halo);h2.rotation.x=-Math.PI/2;h2.position.y=.32;gg.add(h2);gg.scale.set(sc||1,1,sc||1);g.add(gg);return gg;}
+const honkTex=(()=>{const cv=document.createElement('canvas');cv.width=256;cv.height=112;const x=cv.getContext('2d');x.fillStyle='#fff';x.strokeStyle='#16203a';x.lineWidth=6;
+  x.beginPath();x.moveTo(30,8);x.arcTo(248,8,248,84,24);x.arcTo(248,84,8,84,24);x.lineTo(70,84);x.lineTo(40,108);x.lineTo(48,84);x.arcTo(8,84,8,8,24);x.arcTo(8,8,248,8,24);x.closePath();x.fill();x.stroke();
+  x.fillStyle='#d62839';x.font='700 44px Inter,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Beep!',128,47);const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t;})();
+const honkMat=new THREE.SpriteMaterial({map:honkTex,depthWrite:false,transparent:true});
+const autoGreen=std(0x2f8a3c,{roughness:.4,metalness:.3}),autoYellow=std(0xf2c21b,{roughness:.4,metalness:.2}),blackM=std(0x111317,{roughness:.6}),bikeFrame=std(0x2b2f36,{roughness:.4,metalness:.5});
+const shirtMats=[0xe8eef8,0x2a5ea8,0xc8212b,0x3b7d3a,0x6b4fa0,0xf29a2e].map(c=>std(c,{roughness:.8})),helmMats=[0x111317,0xf4f5f7,0xc8212b,0x2a5ea8].map(c=>std(c,{roughness:.3,metalness:.3}));
+const tailOff=0x6a1018,tailOn=0xff2233;
+function tailM(){return new THREE.MeshBasicMaterial({color:tailOff});}
+function autoMesh(){const g=new THREE.Group();const glow=addGlow(g,discC,haloC,.72);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(1.4,.8,2.8),autoGreen);b.position.y=.75;b.castShadow=true;g.add(b);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(1.46,.14,2.1),autoYellow);top.position.set(0,1.98,-.25);top.castShadow=true;g.add(top);
+  [[.66,-1.2],[-.66,-1.2],[.6,.7],[-.6,.7]].forEach(([x,z])=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.08,.86,.08),blackM);p.position.set(x,1.55,z);g.add(p);});
+  const nose=new THREE.Mesh(new THREE.BoxGeometry(.9,.5,.5),autoYellow);nose.position.set(0,.8,1.5);g.add(nose);
+  const ws=new THREE.Mesh(new THREE.BoxGeometry(1.15,.62,.06),glass);ws.position.set(0,1.55,.74);g.add(ws);
+  [[0,1.25],[.62,-.95],[-.62,-.95]].forEach(([x,z])=>{const w=new THREE.Mesh(wheelGeo,tyre);w.scale.set(.6,.8,.8);w.position.set(x,.32,z);g.add(w);});
+  const tm=tailM();const t=new THREE.Mesh(new THREE.BoxGeometry(1.0,.16,.06),tm);t.position.set(0,.9,-1.42);g.add(t);
+  const f=new THREE.Mesh(new THREE.BoxGeometry(.3,.2,.06),headLMat);f.position.set(0,.95,1.76);g.add(f);
+  const wf=new THREE.Sprite(wifiMat);wf.scale.set(3.4,3.4,1);wf.position.y=3.7;g.add(wf);
+  return {g,body:b,wifi:wf,glow,tail:tm};}
+function bikeMesh(){const g=new THREE.Group();const glow=addGlow(g,discC,haloC,.5);
+  const fr=new THREE.Mesh(new THREE.BoxGeometry(.32,.45,1.7),bikeFrame);fr.position.y=.72;fr.castShadow=true;g.add(fr);
+  [.72,-.72].forEach(z=>{const w=new THREE.Mesh(wheelGeo,tyre);w.scale.set(.35,.82,.82);w.position.set(0,.33,z);g.add(w);});
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(.52,.72,.36),shirtMats[Math.floor(Math.random()*shirtMats.length)]);torso.position.set(0,1.42,-.12);torso.rotation.x=.18;torso.castShadow=true;g.add(torso);
+  const hm=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),helmMats[Math.floor(Math.random()*helmMats.length)]);hm.position.set(0,1.98,-.02);g.add(hm);
+  const tm=tailM();const t=new THREE.Mesh(new THREE.BoxGeometry(.24,.12,.06),tm);t.position.set(0,.9,-.88);g.add(t);
+  const f=new THREE.Mesh(new THREE.BoxGeometry(.2,.16,.06),headLMat);f.position.set(0,.95,.88);g.add(f);
+  const wf=new THREE.Sprite(wifiMat);wf.scale.set(3,3,1);wf.position.y=3.3;g.add(wf);
+  return {g,body:torso,wifi:wf,glow,tail:tm};}
+function addWheels(g,wx,wz,y){[[wx,wz],[-wx,wz],[wx,-wz],[-wx,-wz]].forEach(([x,z])=>{const w=new THREE.Mesh(wheelGeo,tyre);w.position.set(x,y,z);g.add(w);});}
+function carMesh(){const g=new THREE.Group();const mat=carMats[Math.floor(Math.random()*carMats.length)];
+  const glow=addGlow(g,discC,haloC);
+  const b=new THREE.Mesh(bodyGeo,mat);b.position.y=.78;b.castShadow=true;g.add(b);
+  const c=new THREE.Mesh(cabGeo,glass);c.position.set(0,1.45,-.25);c.castShadow=true;g.add(c);
+  const r=new THREE.Mesh(roofGeo,mat);r.position.set(0,1.8,-.25);g.add(r);
+  addWheels(g,1.02,1.45,.4);
+  const tm=tailM();const t=new THREE.Mesh(new THREE.BoxGeometry(1.7,.2,.08),tm);t.position.set(0,.95,-2.27);g.add(t);
+  const f=new THREE.Mesh(new THREE.BoxGeometry(1.6,.18,.08),headLMat);f.position.set(0,.9,2.27);g.add(f);
+  const wf=new THREE.Sprite(wifiMat);wf.scale.set(4,4,1);wf.position.y=4.6;g.add(wf);
+  return {g,body:b,wifi:wf,glow,tail:tm};}
+const ambBody=std(0xf7f8fa,{roughness:.35,metalness:.3}),ambRed=new THREE.MeshBasicMaterial({color:0xe8132e});
+function ambMesh(){const g=new THREE.Group();const glow=addGlow(g,discR,haloR);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.3,4.4),ambBody);b.position.set(0,1.6,-.7);b.castShadow=true;g.add(b);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.5,1.6),ambBody);cab.position.set(0,1.2,2.2);cab.castShadow=true;g.add(cab);
+  const ws=new THREE.Mesh(new THREE.BoxGeometry(2.2,.7,.08),glass);ws.position.set(0,1.6,3.02);g.add(ws);
+  const s=new THREE.Mesh(new THREE.BoxGeometry(2.56,.4,4.46),ambRed);s.position.set(0,1.3,-.7);g.add(s);
+  const cr1=new THREE.Mesh(new THREE.BoxGeometry(.06,.9,.3),ambRed),cr2=new THREE.Mesh(new THREE.BoxGeometry(.06,.3,.9),ambRed);
+  [1.28,-1.28].forEach(x=>{const a=cr1.clone();a.position.set(x,2.2,-1.2);g.add(a);const c=cr2.clone();c.position.set(x,2.2,-1.2);g.add(c);});
+  addWheels(g,1.12,1.6,.45);
+  const r=new THREE.Mesh(new THREE.BoxGeometry(.8,.35,.5),new THREE.MeshBasicMaterial({color:0xff2e44}));r.position.set(-.5,2.95,1);g.add(r);
+  const bl=new THREE.Mesh(new THREE.BoxGeometry(.8,.35,.5),new THREE.MeshBasicMaterial({color:0x2e7bff}));bl.position.set(.5,2.95,1);g.add(bl);
+  const pulse=new THREE.Mesh(new THREE.RingGeometry(1,1.25,56),glowMat(0xff3b4f,.6));pulse.rotation.x=-Math.PI/2;pulse.position.y=.5;
+  const wf=new THREE.Sprite(new THREE.SpriteMaterial({map:wifiTex,color:0xff6070,depthWrite:false,transparent:true}));wf.scale.set(4.4,4.4,1);wf.position.y=6;g.add(wf);
+  return {g,body:b,r,bl,pulse,wifi:wf,glow};}
+
+// vehicle types: Bengaluru mix of cars, autos and two-wheelers
+const VT={car:{len:4.5,wid:2.1,v0:10,v1:13,acc:2.6,name:'Car'},auto:{len:2.9,wid:1.4,v0:8,v1:10,acc:2.0,name:'Auto rickshaw'},bike:{len:2.0,wid:.8,v0:11,v1:14,acc:3.2,name:'Two-wheeler'},amb:{len:5.9,wid:2.5,v0:18,v1:18,acc:3.5,name:'Ambulance'}};
+function vtype(){const r=Math.random();return r<.55?'car':r<.75?'auto':'bike';}
+function commLabel(){const a=['v2v','v2i','v2x'].filter(k=>comm[k]).map(k=>k.toUpperCase());return a.length===3?'All on':a.length?a.join('+'):'All off';}
+function spawn(amb,a,b,s){
+  const type=amb?'amb':vtype(),T=VT[type];
+  const m=amb?ambMesh():type==='auto'?autoMesh():type==='bike'?bikeMesh():carMesh();scene.add(m.g);if(amb)scene.add(m.pulse);
+  const c={id:amb?'AMB-'+String(++ambN).padStart(2,'0'):'V'+String(++vehN).padStart(3,'0'),amb,type,len:T.len,wid:T.wid,acc:T.acc,tau:.8+Math.random()*.8,ph:Math.random()*6.28,rx:0,daw:0,dawF:1,honk:0,stillT:0,yc:0,yCand:false,brk:false,
+    hw:.6+Math.random()*.6,bh:5+Math.random()*3,sb:.5+Math.random()*2.5,
+    a,b,s,v:amb?10:6,vmax:T.v0+Math.random()*(T.v1-T.v0),mode:'road',tr:null,next:null,lat:0,tlat:0,yield:false,wait:0,stops:0,stopped:false,born:simT,nbN:0,route:null,cm:commLabel(),m,x:0,z:0,hx:0,hz:1};
+  if(amb){c.noise={};nodes.forEach(u=>u.nb.forEach(v=>c.noise[sk(u.id,v)]=Math.random()*6));
+    // pick a random junction to pass through, skipping any that would make the route loop back on itself
+    const vias=nodes.filter(n=>n.inner&&n.id!==b).map(n=>n.id).sort(()=>Math.random()-.5);c.via=null;
+    for(const v of vias){c.via=v;c.viaDone=false;const r=ambRoute(c);if(r&&new Set(r.slice(1)).size===r.length-1)break;c.via=null;}}
+  if(!amb){c.lat=c.tlat=type==='bike'?(Math.random()<.6?KERB:MED):(Math.random()<.5?KERB:MED);}
+  m.body.userData.car=c;planNext(c);cars.push(c);return c;}
+
+function ambRoute(c){let r=null;
+  if(c.via!=null&&!c.viaDone){const r1=dijkstra(c.a,c.b,c.via,c);if(r1){const r2=dijkstra(r1[r1.length-2],c.via,hosp,c);if(r2)r=r1.concat(r2.slice(2));}}
+  return r||dijkstra(c.a,c.b,hosp,c);}
+function dijkstra(prev,start,goal,amb){
+  const N=nodes.length,d=new Array(N).fill(Infinity),p=new Array(N).fill(-1),done=new Array(N).fill(false);d[start]=0;
+  for(;;){let u=-1,best=Infinity;for(let i=0;i<N;i++)if(!done[i]&&d[i]<best){best=d[i];u=i;}
+    if(u<0||u===goal)break;done[u]=true;if(!nodes[u].inner&&u!==start)continue;
+    for(const v of nodes[u].nb){if(u===start&&v===prev)continue;
+      const w=SP/15+(comm.v2x?1.5*(qSeg[sk(u,v)]||0):0)+(nodes[v].inner&&!comm.v2x?5:0)+(amb&&amb.noise?amb.noise[sk(u,v)]||0:0);
+      if(d[u]+w<d[v]){d[v]=d[u]+w;p[v]=u;}}}
+  if(d[goal]===Infinity)return null;const path=[];for(let v=goal;v!==-1;v=p[v])path.unshift(v);path.unshift(prev);return path;}
+
+function planNext(c){const B=nodes[c.b];if(!B.inner){c.next=null;return;}
+  if(c.amb){if(c.b===c.via)c.viaDone=true;
+    // random route: go through a randomly chosen junction first, then on to the hospital
+    let r=ambRoute(c);if(r&&new Set(r.slice(1)).size!==r.length-1){c.viaDone=true;r=ambRoute(c);}
+    if(r){const changed=c.route&&c.route.slice(1).join()!==r.join();c.route=r;c.next=r[2];
+      if(changed&&comm.v2x)log(c.id+' re-routed via twin data: '+r.slice(1).map(i=>nodes[i].name).join(' → '),'i');return;}}
+  const opts=B.nb.filter(x=>x!==c.a);const A=nodes[c.a];const st=opts.find(o=>axisOf(c.a,c.b)===axisOf(c.b,o)&&Math.sign(nodes[o].x-B.x+nodes[o].z-B.z)===Math.sign(B.x-A.x+B.z-A.z));
+  c.next=(st!==undefined&&Math.random()<.55)?st:opts[Math.floor(Math.random()*opts.length)];
+  if(!comm.v2v&&Math.random()<.04)c.next=c.a;}
+// lanes (offsets from the inner lane centre, left-hand traffic): median lane, lane line, kerb lane
+const MED=0,FILT=1.9,KERB=3.8;
+function turnKind(a,b,n){if(n==null)return's';if(n===a)return'u';const A=nodes[a],B=nodes[b],N=nodes[n];
+  const d1x=(B.x-A.x)/SP,d1z=(B.z-A.z)/SP,d2x=(N.x-B.x)/SP,d2z=(N.z-B.z)/SP;
+  if(d1x===d2x&&d1z===d2z)return's';return(d2x===d1z&&d2z===-d1x)?'l':'r';}
+const spanOf=o=>{const t=o.tlat==null?o.lat:o.tlat;return[Math.min(o.lat,t)-o.wid/2,Math.max(o.lat,t)+o.wid/2];};
+function latOv(c,o,m){const A=spanOf(c),B=spanOf(o);return A[0]<B[1]+m&&B[0]<A[1]+m;}
+function atLat(lat,w,o,m){const B=spanOf(o);return lat-w/2<B[1]+m&&B[0]<lat+w/2+m;}
+// is the band between my current edge and the target lane clear, with safe gaps ahead and behind?
+function laneFree(c,tl,human){if(Math.abs(tl-c.lat)<.05)return true;
+  if(tl<-2.2+c.wid/2-.01||tl>5.4-c.wid/2+.01)return false;
+  const lo=tl>c.lat?c.lat+c.wid/2:tl-c.wid/2,hi=tl>c.lat?tl+c.wid/2:c.lat-c.wid/2,k=sk(c.a,c.b);
+  for(const o of segMap[k]||[]){if(o===c||o.mode!=='road')continue;const B=spanOf(o);if(!(lo<B[1]-.05&&B[0]+.05<hi))continue;
+    const ds=o.s-c.s,half=(o.len+c.len)/2;
+    if(ds>=0){if(ds-half<(human?1.5:2.5+c.v*.3))return false;}
+    else if(-ds-half<(human?.8+o.v*.25:1.8+o.v*.7))return false;}
+  if(c.s<H+14)for(const o of cars)if(o.mode==='turn'&&o.tr.to===k&&Math.abs(o.lat-tl)<(o.wid+c.wid)/2+.4)return false;
+  const toEnd=segEnd(c.b)-c.s;
+  if(nodes[c.b].inner&&toEnd<30)for(const o of cars)if(o.mode==='turn'&&o.tr.from===k&&o.tr.t<.7){const B=[o.lat-o.wid/2,o.lat+o.wid/2];
+    if(lo<B[1]+.2&&B[0]-.2<hi&&toEnd+o.tr.t*o.tr.len-(o.len+c.len)/2<3)return false;}
+  return true;}
+// what the signal will do next, broadcast over V2I (SPaT)
+function sigPredict(n,ax){const s=n.sig,G=adaptiveOn()?12:14;
+  if(s.st==='G'&&s.ph===ax)return{green:true,remain:Math.max(0,s.dur-s.t),after:8.4+G};
+  if(s.st==='G')return{green:false,until:Math.max(0,s.dur-s.t)+4.2};
+  if(s.st==='Y')return s.ph===ax?{green:false,until:(3-s.t)+1.2+G+4.2}:{green:false,until:Math.max(0,3-s.t)+1.2};
+  return s.ph===ax?{green:false,until:Math.max(0,1.2-s.t)+G+4.2}:{green:false,until:Math.max(0,1.2-s.t)};}
+
+function makeTurn(a,b,next,lat){const A=nodes[a],B=nodes[b],N=nodes[next];
+  const d1x=(B.x-A.x)/SP,d1z=(B.z-A.z)/SP,d2x=(N.x-B.x)/SP,d2z=(N.z-B.z)/SP,o=L+lat;
+  const p0={x:B.x-d1x*H+d1z*o,z:B.z-d1z*H-d1x*o},p2={x:B.x+d2x*H+d2z*o,z:B.z+d2z*H-d2x*o};
+  const straight=d1x===d2x&&d1z===d2z,uturn=d1x===-d2x&&d1z===-d2z;
+  const p1=straight?{x:(p0.x+p2.x)/2,z:(p0.z+p2.z)/2}:uturn?{x:B.x+d1x*7,z:B.z+d1z*7}:{x:B.x+(d1z+d2z)*o,z:B.z-(d1x+d2x)*o};
+  const len=straight?2*H:(Math.hypot(p1.x-p0.x,p1.z-p0.z)+Math.hypot(p2.x-p1.x,p2.z-p1.z))*.9;
+  return {p0,p1,p2,len,t:0,from:sk(a,b),to:sk(b,next),straight};}
+function beginTurn(c){c.tr=makeTurn(c.a,c.b,c.next,c.lat);c.mode='turn';}
+// V2I junction reservation: sample a turn path from t0 to 1
+function trPts(tr,t0){const P=[];for(let i=0;i<=10;i++){const t=t0+(1-t0)*i/10,w=1-t;P.push(w*w*tr.p0.x+2*w*t*tr.p1.x+t*t*tr.p2.x,w*w*tr.p0.z+2*w*t*tr.p1.z+t*t*tr.p2.z);}return P;}
+function pathsClash(P,Q,r){const r2=r*r;for(let i=0;i<P.length;i+=2)for(let j=0;j<Q.length;j+=2){const dx=P[i]-Q[j],dz=P[i+1]-Q[j+1];if(dx*dx+dz*dz<r2)return true;}return false;}
+let ambPath={},pendingAmb=0,lastGate=-1;
+// may car c enter junction c.b now? (no clash with vehicles already inside, nor with a coming ambulance)
+function junctionFree(c){const mine=makeTurn(c.a,c.b,c.next,c.lat),P=trPts(mine,0),from=mine.from;
+  if(Math.abs(c.tlat-c.lat)>.05)return false;
+  for(const o of segMap[from]||[])if(o!==c&&o.mode==='road'&&(o.s>c.s||(o.s===c.s&&o.id<c.id))&&o.s<c.s+(o.len+c.len)/2+1&&atLat(c.lat,c.wid,o,.3))return false;
+  for(const o of cars){if(o===c||o.mode!=='turn'||o.b!==c.b)continue;const ws=(o.wid+c.wid)/2;
+    if(o.tr.from===from){if(Math.abs(o.lat-c.lat)<ws+.3)continue;if(pathsClash(P,trPts(o.tr,o.tr.t),ws+1))return false;continue;}
+    if(pathsClash(P,trPts(o.tr,o.tr.t),ws+(comm.v2i?1.5:2.5)))return false;}
+  if(!c.amb){const ap=ambPath[c.b];
+    if(ap){if(ap.from!==from){if(pathsClash(P,ap.pts,(c.wid+2.5)/2+1.7))return false;}
+      else if(c.lat>1.3&&pathsClash(P,ap.pts,(c.wid+2.5)/2+1))return false;}}
+  return true;}
+const gateFree=g=>{const b=nodes[g].nb[0];return !cars.some(o=>o.a===g&&o.b===b&&o.mode==='road'&&o.s<14);};
+
+function removeCar(c){const i=cars.indexOf(c);if(i>=0)cars.splice(i,1);scene.remove(c.m.g);if(c.m.pulse)scene.remove(c.m.pulse);if(selected===c){selected=null;$('sel').hidden=true;selRing.visible=false;}}
+function finish(c){
+  if(c.amb){if(c.b===hosp){const t=simT-c.born;ambTrips.push({id:c.id,pri:c.cm,sig:adaptive&&comm.v2i?'Adaptive':'Fixed',time:t,stops:c.stops,wait:c.wait});log(c.id+' reached City Hospital in '+t.toFixed(1)+' s ('+c.stops+' stops)','i');renderTrips();}
+    if(savedComm&&!pendingAmb&&!cars.some(o=>o.amb&&o!==c)){const sv=savedComm;savedComm=null;['v2v','v2i','v2x'].forEach(k=>setComm(k,sv[k],true));log('Emergency over: communication returned to its previous state ('+commLabel()+')','i');}}
+  else{tripsDone++;trips.push({wait:c.wait,time:simT-c.born});if(trips.length>200)trips.shift();}
+  removeCar(c);}
+
+function dispatch(){const opts=gates.filter(g=>g!==hosp&&nodes[g].x<200&&gateFree(g));
+  if(!opts.length){pendingAmb++;log('Ambulance queued: every entry road is occupied, it will enter when one clears');return;}
+  if(autoComm&&!(comm.v2v&&comm.v2i&&comm.v2x)){if(!savedComm)savedComm={...comm};['v2x','v2i','v2v'].forEach(k=>setComm(k,true,true));log('TMC: emergency dispatch, V2X, V2I and V2V switched on automatically','x');}
+  const fresh=opts.filter(x=>x!==lastGate),pool=fresh.length?fresh:opts;
+  const g=pool[Math.floor(Math.random()*pool.length)];lastGate=g;
+  const c=spawn(true,g,nodes[g].nb[0],0);lastDisp=simT;
+  if(c.route)log(c.id+' route this time: '+nodes[g].name+' → '+c.route.slice(1).map(i=>nodes[i].name).join(' → ')+' (via '+nodes[c.via].name+')','i');
+  log(c.id+' dispatched from '+nodes[g].name+' → Hospital (communication: '+c.cm+')','x');
+  if(comm.v2x&&c.route)log('TMC: corridor planned '+c.route.slice(1).map(i=>nodes[i].name).join(' → '),'i');
+  else if(!comm.v2x)log(c.id+': no V2X, so signals are not pre-empted and drivers react only to the siren','x');}
+function setComm(k,on,silent){comm[k]=on;const el=$('c'+k);if(el)el.checked=on;commUI();if(!silent)log(k.toUpperCase()+' switched '+(on?'on':'off')+' manually'+(on?'':(cars.some(c=>c.amb)?' during an emergency':'')),on?'i':'x');}
+function commUI(){const n=['v2v','v2i','v2x'].filter(k=>comm[k]).length,st=$('mstat'),chip=$('modeChip');
+  const txt=n===0?'Normal traffic: no communication':n===3?'Connected traffic: V2V · V2I · V2X':'Partly connected: '+['v2v','v2i','v2x'].filter(k=>comm[k]).map(k=>k.toUpperCase()).join(' · ');
+  st.className='mstat '+(n===0?'off':n===3?'on':'part');st.textContent=n===0?'Normal traffic: drivers rely only on what they see and hear':txt;
+  chip.textContent=txt;chip.style.color=n===0?'#ffc24b':n===3?'#38e1ff':'#b6f26a';
+  $('sigNote').textContent=comm.v2i?(adaptive?'V2I on: signals adapt to live queue counts.':'V2I on, fixed-time selected.'):'Adaptive timing needs V2I. While V2I is off, signals run fixed-time.';}
+
+function log(t,cls){const m=Math.floor(simT/60),s=Math.floor(simT%60);logs.unshift({t:String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'  '+t,cls});if(logs.length>60)logs.pop();
+  $('log').innerHTML=logs.map(l=>'<div class="'+(l.cls||'')+'"></div>').join('');[...$('log').children].forEach((d,i)=>d.textContent=logs[i].t);}
+
+/* ---------- simulation step ---------- */
+const adaptiveOn=()=>adaptive&&comm.v2i;
+function light(n,ax){const s=n.sig;if(s.ph!==ax)return'R';return s.st==='G'?'G':s.st==='Y'?'Y':'R';}
+function updSig(n,dt){const s=n.sig;s.t+=dt;const adaptive=adaptiveOn();
+  if(s.pre!==null){if(s.ph===s.pre&&(s.st==='G'||s.st==='Y')){s.st='G';s.t=0;return;}if(s.st==='G'){s.st='Y';s.t=0;return;}}
+  if(s.st==='G'){if(adaptive&&s.t>5&&n.q[s.ph]===0&&n.q[1-s.ph]>0){s.st='Y';s.t=0;}else if(s.t>=s.dur){s.st='Y';s.t=0;}}
+  else if(s.st==='Y'){if(s.t>=3){s.st='AR';s.t=0;}}
+  else if(s.t>=1.2){s.ph=s.pre!==null?s.pre:1-s.ph;s.st='G';s.t=0;s.dur=adaptive?Math.min(28,Math.max(6,6+1.6*n.q[s.ph])):14;}}
+
+function index(){segMap={};turnFrom={};qSeg={};nodes.forEach(n=>{n.q=[0,0];});
+  for(const c of cars){if(c.mode==='road'){const k=sk(c.a,c.b);(segMap[k]||(segMap[k]=[])).push(c);
+      if(c.v<2){qSeg[k]=(qSeg[k]||0)+1;const B=nodes[c.b];if(B.inner&&segEnd(c.b)-c.s<80)B.q[axisOf(c.a,c.b)]++;}}
+    else (turnFrom[c.tr.from]||(turnFrom[c.tr.from]=[])).push(c);}}
+
+function step(dt){
+  simT+=dt;index();
+  // emergency: predictive pre-emption + yield alerts
+  nodes.forEach(n=>{if(n.sig){n.sig.pre=null;n.plan=false;n.eta=null;}});cars.forEach(c=>{c.yield=false;c.yCand=false;});ambPath={};
+  const nowPre=new Set();
+  // who notices the ambulance: V2X alert 80 m ahead, V2V emergency beacon 40 m, otherwise only the siren within 30 m and after a reaction delay
+  // V2X+V2V: everyone moves aside together; V2X only: drivers read the alert then react; V2V only: emergency beacon; none: siren only
+  for(const c of cars){if(!c.amb)continue;const R=comm.v2x?80:comm.v2v?40:30,delay=comm.v2x&&comm.v2v?0:comm.v2x?.6:comm.v2v?.3:1.4,cand=[];
+    if(c.mode==='road'){for(const o of segMap[sk(c.a,c.b)]||[])if(!o.amb&&o.s>c.s&&o.s-c.s<R&&o.lat<2.6)cand.push(o);
+      if(comm.v2x&&c.next!=null)for(const o of segMap[sk(c.b,c.next)]||[])if(!o.amb&&o.s<45&&o.lat<2.6)cand.push(o);}
+    else if(comm.v2x||comm.v2v)for(const o of segMap[c.tr.to]||[])if(!o.amb&&o.s<(comm.v2x?60:30)&&o.lat<2.6)cand.push(o);
+    for(const o of cand){o.yCand=true;o.yc+=dt;if(o.yc>=delay)o.yield=true;}}
+  cars.forEach(c=>{if(!c.yCand)c.yc=0;});
+  if(comm.v2x)for(const c of cars){if(!c.amb||!c.route)continue;
+    let d,k;if(c.mode==='road'){d=segEnd(c.b)-c.s;k=1;}else{d=(1-c.tr.t)*c.tr.len+(SP-2*H);k=2;}
+    for(;k<c.route.length;k++){const n=nodes[c.route[k]];if(!n.inner)break;const eta=d/14,ax=axisOf(c.route[k-1],c.route[k]);
+      if(n.preCool>0){d+=SP;continue;}
+      if(eta<PRE+3&&k+1<c.route.length){const tr=makeTurn(c.route[k-1],c.route[k],c.route[k+1],0);ambPath[n.id]={from:tr.from,pts:trPts(tr,0)};}
+      if(eta<PRE){n.sig.pre=ax;n.eta=eta;nowPre.add(n.id);if(!prevPre.has(n.id))log(c.id+' → RSU '+n.name+': pre-empt '+(ax?'E–W':'N–S')+' green, ETA '+eta.toFixed(1)+' s','x');}
+      else if(eta<PLAN){n.plan=true;if(n.eta===null)n.eta=eta;}
+      d+=SP;}}
+  // safety cap: a pre-emption may hold at most 30 s (ambulance stuck in a queue), then the junction cycles normally for 15 s
+  nodes.forEach(n=>{if(!n.sig)return;if(n.preCool>0)n.preCool-=dt;
+    if(nowPre.has(n.id)){n.preHold=(n.preHold||0)+dt;if(n.preHold>30){n.preHold=0;n.preCool=15;n.sig.pre=null;nowPre.delete(n.id);delete ambPath[n.id];log('RSU '+n.name+': pre-emption held 30 s, releasing so cross traffic can clear','x');}}
+    else n.preHold=0;});
+  prevPre.forEach(id=>{if(!nowPre.has(id))log('RSU '+nodes[id].name+': corridor released, normal cycle resumed');});prevPre=nowPre;
+  nodes.forEach(n=>{if(n.sig)updSig(n,dt);});
+  // vehicles
+  const conn=comm.v2v;
+  for(const c of cars.slice()){
+    const human=!conn&&!c.amb;
+    let vmax=c.yield?3:c.vmax;
+    // human drivers: uneven speed, sudden slowdowns, autos stopping at the kerb for passengers
+    if(human){vmax*=.88+.12*Math.sin(simT*.35+c.ph);
+      if(c.daw>0){c.daw-=dt;vmax*=c.dawF;}
+      else if(c.mode==='road'&&c.s>segStart(c.a)+10&&segEnd(c.b)-c.s>30&&Math.random()<dt*.025){
+        if(c.type==='auto'&&c.lat>2.5&&Math.random()<.5){c.daw=3+Math.random()*3;c.dawF=0;}else{c.daw=1.5+Math.random()*2;c.dawF=.3+Math.random()*.3;}}}
+    const buf=o=>(o.amb||c.amb)?1.8:(conn?1.2:1.0);
+    let gapL=Infinity,gapS=Infinity,lead=null,dEnd=Infinity,B=nodes[c.b],need=null;
+    const lv=(o,g)=>{if(g<gapL){gapL=g;lead=o;}};
+    if(c.mode==='road'){const k=sk(c.a,c.b),end=segEnd(c.b);
+      for(const o of segMap[k]||[])if(o!==c&&o.mode==='road'&&o.s>c.s&&latOv(c,o,.2))lv(o,o.s-c.s-(o.len+c.len)/2-buf(o));
+      if(B.inner){dEnd=end-c.s;
+        for(const o of turnFrom[k]||[])if(o.tr&&latOv(c,o,.4)){place(o);place(c);lv(o,Math.hypot(o.x-c.x,o.z-c.z)-(o.len+c.len)/2-2);}
+        const ax=axisOf(c.a,c.b),st=light(B,ax);
+        // with V2I the green-time countdown tells drivers whether they can clear; without it they push the yellow
+        const canClear=comm.v2i?dEnd<=c.v*c.v/14+1:dEnd<=Math.max(c.v*1.6,c.v*c.v/14+1);
+        let stop=st==='R'||(st==='Y'&&!canClear);
+        if(!stop&&c.next!=null)for(const o of segMap[sk(c.b,c.next)]||[])if(o.s<H+7&&atLat(c.lat,c.wid,o,.3)){stop=true;break;}
+        if(!stop&&c.next!=null&&dEnd<10&&!junctionFree(c))stop=true;
+        if(stop){gapS=dEnd-.3-(c.amb?0:human?c.sb:1.2);if(human&&c.v<.3&&c.sb>0)c.sb=Math.max(0,c.sb-.3*dt);}
+        // V2I eco-approach: glide in to arrive on green instead of stopping
+        if(comm.v2i&&!c.amb&&dEnd<130&&dEnd>8&&B.sig.pre===null&&(!lead||gapL>35)){const P=sigPredict(B,ax),tArr=dEnd/Math.max(c.v,2);let tg=null;
+          if(!P.green)tg=P.until;else if(P.remain<tArr)tg=P.remain+P.after;
+          if(tg!=null&&tg>.5)vmax=Math.min(vmax,Math.max(4,dEnd/tg));}
+        const kind=turnKind(c.a,c.b,c.next);need=kind==='l'?KERB:(kind==='r'||kind==='u')?MED:null;}
+    }else{for(const o of cars)if(o!==c&&o.mode==='turn'&&o.tr.from===c.tr.from&&Math.abs(o.lat-c.lat)<(o.wid+c.wid)/2+.3&&(o.tr.t>c.tr.t||(o.tr.t===c.tr.t&&o.id<c.id))){place(o);place(c);const dx=o.x-c.x,dz=o.z-c.z;if(dx*c.hx+dz*c.hz>0)lv(o,Math.hypot(dx,dz)-(o.len+c.len)/2-2);}
+      for(const o of segMap[c.tr.to]||[])if(o.mode==='road'&&atLat(c.lat,c.wid,o,.2))lv(o,(1-c.tr.t)*c.tr.len+(o.s-H)-(o.len+c.len)/2-2);
+      if(!c.tr.straight)vmax=Math.min(vmax,7);}
+    const gap=Math.min(gapL,gapS);
+    // speed: V2V followers track the leader's broadcast speed at an even gap; humans close in and brake late and hard
+    let vL=Infinity,vS=Infinity;
+    if(lead){const g=Math.max(0,gapL);
+      if(conn&&!c.amb)vL=Math.max(0,Math.min(Math.sqrt(12*g),lead.v+.6*(g-(1+.45*lead.v))));
+      else if(human)vL=g>c.v*c.hw+1?Infinity:Math.sqrt(2*c.bh*g);
+      else vL=Math.sqrt(12*g);}
+    if(gapS<Infinity){const g=Math.max(0,gapS);
+      if(human)vS=g>c.v*c.v/(2*c.bh)+c.v*.4+1.5?Infinity:Math.sqrt(2*c.bh*g);
+      else vS=Math.sqrt(2*(c.amb?6:3)*g);}
+    let vDes=gap<=0?0:Math.min(vmax,vL,vS);
+    // reaction time when pulling away: humans 0.8-1.6 s each (queues start one by one); V2V shares the leader's start instantly
+    if(!c.amb&&c.v<.6&&vDes>c.v+.5){let tau=conn?.15:c.tau;if(comm.v2i&&c.mode==='road'&&B.inner&&dEnd<3+c.sb)tau=Math.min(tau,.3);c.rx+=dt;if(c.rx<tau)vDes=c.v;}else c.rx=0;
+    const acc=c.amb?3.5:conn?2.4:c.acc,v0=c.v;
+    const needDec=gap>.1?c.v*c.v/(2*gap):99,dmax=(human||c.amb)?14:(needDec>3.5?14:3.5);
+    c.v=vDes>c.v?Math.min(vDes,c.v+acc*dt):Math.max(vDes,c.v-dmax*dt);
+    c.brk=c.v<v0-1e-4||c.v<.3;
+    const ds=Math.max(0,Math.min(c.v*dt,gap));
+    if(c.v<.5){c.wait+=dt;if(!c.stopped&&c.v<.3){c.stops++;c.stopped=true;}}else if(c.v>2)c.stopped=false;
+    // honking, and it spreads back down a stuck queue
+    if(human&&c.v<.3){c.stillT+=dt;if(c.honk<=0&&((c.stillT>3&&Math.random()<dt*.3)||(lead&&lead.honk>0&&gapL<12&&Math.random()<dt*2)))c.honk=.8;}else c.stillT=0;
+    if(c.honk>0)c.honk-=dt;
+    // lanes: lane choice for the next turn, yielding, two-wheelers filtering, autos cutting in, lane keeping
+    if(c.mode==='road'){
+      if(Math.abs(c.tlat-c.lat)<.05){let want=null;const nearLine=B.inner&&dEnd<10;
+        if(c.amb){if(Math.abs(c.lat)>.05)want=MED;}
+        else if(c.yield){if(c.lat<2.6)want=laneFree(c,KERB,human)?KERB:laneFree(c,2.7,human)?2.7:null;}
+        else{const plan=conn?70:30;
+          if(need!=null&&dEnd<plan&&Math.abs(c.lat-need)>.5)want=need;
+          else if(human&&c.type==='bike'&&need==null){
+            if(lead&&gapL<15&&(lead.v<c.v-1||lead.v<.5)&&Math.abs(c.lat-FILT)>.1)want=FILT;
+            else if(Math.abs(c.lat-FILT)<.1&&(!lead||gapL>25)&&Math.random()<dt*.3)want=Math.random()<.5?KERB:MED;}
+          else if(human&&c.type!=='bike'&&need==null&&dEnd>35&&lead&&gapL<(c.type==='auto'?22:16)&&lead.v<c.v-1.2&&Math.random()<dt*(c.type==='auto'?1.2:.4))want=c.lat>1.9?MED:KERB;
+          else if(Math.abs(c.lat-MED)>.3&&Math.abs(c.lat-KERB)>.3&&!(human&&c.type==='bike')&&(!human||Math.random()<dt*.3))want=c.lat>1.9?KERB:MED;}
+        const onLane=Math.abs(c.lat-MED)<.2||Math.abs(c.lat-KERB)<.2||(c.type==='bike'&&Math.abs(c.lat-FILT)<.2);
+        if(nearLine&&onLane)want=null;
+        if(want!=null&&Math.abs(want-c.lat)>.05&&laneFree(c,want,human))c.tlat=want;
+        // missed the lane for a turn: pick a movement that suits the lane instead
+        if(!c.amb&&need!=null&&dEnd<6&&Math.abs(c.lat-need)>.6&&Math.abs(c.tlat-c.lat)<.05){
+          const ok=B.nb.filter(o=>o!==c.a).filter(o=>{const t=turnKind(c.a,c.b,o);return t==='s'||(t==='l'&&c.lat>1.9)||(t==='r'&&c.lat<=1.9);});
+          if(ok.length)c.next=ok[Math.floor(Math.random()*ok.length)];}}
+      else if(!laneFree(c,c.tlat,human))c.tlat=c.lat;
+      const latV=c.yield?(comm.v2x&&comm.v2v?3:1.8):human?(c.type==='bike'?2.8:c.type==='auto'?2.4:1.8):1.4;
+      c.lat+=Math.max(-latV*dt,Math.min(latV*dt,c.tlat-c.lat));if(Math.abs(c.tlat-c.lat)<.02)c.lat=c.tlat;}
+    if(c.mode==='road'){c.s+=ds;
+      if(B.inner&&c.s>=segEnd(c.b)){c.s=segEnd(c.b);if(c.next==null)planNext(c);c.tlat=c.lat;beginTurn(c);}
+      else if(!B.inner&&c.s>=SP){finish(c);continue;}}
+    else{c.tr.t+=ds/c.tr.len;if(c.tr.t>=1){c.a=c.b;c.b=c.next;c.s=H;c.mode='road';c.tr=null;c.sb=human?.5+Math.random()*2.5:1.2;planNext(c);}}
+  }
+  // spawning
+  spawnT-=dt;const nReg=cars.filter(c=>!c.amb).length;
+  if(spawnT<=0&&nReg<density){const g=gates[Math.floor(Math.random()*gates.length)],b=nodes[g].nb[0];
+    if(gateFree(g)){spawn(false,g,b,0);spawnT=.35;}}
+  if(pendingAmb&&gates.some(g=>g!==hosp&&nodes[g].x<200&&gateFree(g))){pendingAmb--;dispatch();}
+  if(autoD&&!cars.some(c=>c.amb)&&simT-lastDisp>60)dispatch();
+  histT+=dt;if(histT>=1){histT=0;const q=cars.filter(c=>c.v<1).length,sp=cars.length?cars.reduce((a,c)=>a+c.v,0)/cars.length*3.6:0;hist.push([q,sp]);if(hist.length>180)hist.shift();}
+}
+
+function prefill(n){const dirs=[];nodes.forEach(u=>u.nb.forEach(v=>dirs.push([u.id,v])));index();
+  for(let i=0;i<n*3&&cars.length<n;i++){const [a,b]=dirs[Math.floor(Math.random()*dirs.length)],st=segStart(a),en=segEnd(b)-8;const s=st+Math.random()*(en-st);
+    if((segMap[sk(a,b)]||[]).some(o=>Math.abs(o.s-s)<9))continue;const c=spawn(false,a,b,s);(segMap[sk(a,b)]||(segMap[sk(a,b)]=[])).push(c);}}
+
+/* ---------- rendering ---------- */
+function place(c){
+  if(c.mode==='road'){const A=nodes[c.a],B=nodes[c.b],dx=(B.x-A.x)/SP,dz=(B.z-A.z)/SP,o=L+c.lat;c.x=A.x+dx*c.s+dz*o;c.z=A.z+dz*c.s-dx*o;c.hx=dx;c.hz=dz;}
+  else{const {p0,p1,p2,t}=c.tr,u=Math.min(t,1),w=1-u;c.x=w*w*p0.x+2*w*u*p1.x+u*u*p2.x;c.z=w*w*p0.z+2*w*u*p1.z+u*u*p2.z;
+    c.hx=2*w*(p1.x-p0.x)+2*u*(p2.x-p1.x);c.hz=2*w*(p1.z-p0.z)+2*u*(p2.z-p1.z);}
+  c.m.g.position.set(c.x,0,c.z);c.m.g.rotation.y=Math.atan2(c.hx,c.hz);}
+
+const lampCol={G:0x3dff7a,Y:0xffc24b,R:0xff3344};
+let uiT=0,frameDt=0;
+function render(realDt){
+  const showL=$('sLinks').checked,showV2V=showL&&comm.v2v,showV2I=showL&&comm.v2i,showV2X=showL&&comm.v2x;
+  cars.forEach(place);
+  for(const c of cars){const m=c.m;
+    if(m.glow)m.glow.visible=c.amb?comm.v2x:comm.v2v;
+    if(m.wifi)m.wifi.visible=c.amb?(comm.v2x||comm.v2v):comm.v2v;
+    if(m.tail)m.tail.color.setHex(c.brk?tailOn:tailOff);
+    if(c.honk>0){if(!m.honk){m.honk=new THREE.Sprite(honkMat);m.honk.scale.set(4.6,2,1);m.honk.position.y=c.type==='car'?4.4:3.6;m.g.add(m.honk);}m.honk.visible=true;}else if(m.honk)m.honk.visible=false;
+    // two-wheelers and autos weave a little inside their lane in normal traffic (visual only)
+    if(!comm.v2v&&!c.amb&&c.type!=='car'){const hl=Math.hypot(c.hx,c.hz)||1,w=(c.type==='bike'?.35:.2)*Math.sin(simT*1.4+c.ph);m.g.position.x+=c.hz/hl*w;m.g.position.z-=c.hx/hl*w;}}
+  nodes.forEach(n=>{if(!n.sig)return;n.heads.forEach(h=>h.lamp.material.color.setHex(lampCol[light(n,h.ax)]));
+    n.ring.visible=comm.v2x&&(n.sig.pre!==null||n.plan);if(n.ring.visible){n.ring.material.color.setHex(n.sig.pre!==null?0x3dff7a:0xffc24b);n.ring.material.opacity=.5+.4*Math.sin(simT*6);}});
+  Object.values(corr).forEach(m=>m.visible=false);
+  // links
+  let pairs=0;for(const c of cars){c.nbN=0;c.near=[];}
+  for(let i=0;i<cars.length;i++){const a=cars[i];for(let j=i+1;j<cars.length;j++){const b=cars[j],dx=a.x-b.x,dz=a.z-b.z,d2=dx*dx+dz*dz;if(d2<1600){pairs++;a.nbN++;b.nbN++;a.near.push([d2,j]);b.near.push([d2,i]);}}}
+  const drawn=new Set();
+  if(showV2V)cars.forEach((a,i)=>{a.near.sort((p,q)=>p[0]-q[0]);for(let k=0;k<Math.min(2,a.near.length);k++){const j=a.near[k][1],key=i<j?i+'_'+j:j+'_'+i;if(drawn.has(key))continue;drawn.add(key);const b=cars[j];
+    arc(LV2V,a.x,a.amb?6:4.6,a.z,b.x,b.amb?6:4.6,b.z);}});
+  let v2i=0;
+  for(const c of cars){if(c.mode!=='road'||!comm.v2i)continue;const B=nodes[c.b];if(B.inner&&segEnd(c.b)-c.s<50){v2i++;if(showV2I)arc(LV2I,c.x,3.4,c.z,B.rsu.x,B.rsu.y,B.rsu.z,.15);}}
+  let v2x=0;
+  for(const c of cars){if(!c.amb)continue;
+    c.m.r.material.color.setHex(Math.sin(simT*14)>0?0xff2e44:0x40141a);c.m.bl.material.color.setHex(Math.sin(simT*14)>0?0x0f1e44:0x2e7bff);
+    const p=c.m.pulse;p.visible=comm.v2x;p.position.set(c.x,.5,c.z);const ph=(simT*.8)%1;p.scale.set(4+ph*70,4+ph*70,1);p.material.opacity=.7*(1-ph);
+    if(!comm.v2x||!c.route)continue;
+    let k=c.mode==='road'?0:1;for(;k<c.route.length-1;k++){const m=corr[sk(c.route[k],c.route[k+1])];if(m)m.visible=true;}
+    arc(LV2X,c.x,6,c.z,tmc.x,tmc.y,tmc.z,.12);v2x++;
+    for(const o of cars)if(o.yield){arc(LV2X,c.x,6,c.z,o.x,4.6,o.z,.25);v2x++;}
+    nodes.forEach(n=>{if(n.sig&&(n.sig.pre!==null||n.plan)){arc(LV2X,c.x,6,c.z,n.rsu.x,n.rsu.y,n.rsu.z,.15);v2x++;}});}
+  flush(LV2V,showV2V);flush(LV2I,showV2I);flush(LV2X,showV2X);
+  rates.v2v=comm.v2v?pairs*2*10:0;rates.v2i=comm.v2i?(v2i+9)*10:0;rates.v2x=comm.v2x?v2x*10:0;
+  if(selected){selRing.visible=true;selRing.position.set(selected.x,.5,selected.z);}
+  // camera
+  const amb=cars.find(c=>c.amb);
+  if(camMode==='follow'&&amb){const hl=Math.hypot(amb.hx,amb.hz)||1,tx=amb.x-amb.hx/hl*34,tz=amb.z-amb.hz/hl*34;
+    camera.position.lerp(new THREE.Vector3(tx,16,tz),Math.min(1,realDt*2.5));controls.target.lerp(new THREE.Vector3(amb.x,2,amb.z),Math.min(1,realDt*4));}
+  controls.update();renderer.render(scene,camera);
+  uiT+=realDt;if(uiT>.25){uiT=0;ui();}
+}
+
+/* ---------- UI ---------- */
+function fmt(n){return n>=1000?(n/1000).toFixed(1)+'k':String(Math.round(n));}
+function ui(){
+  const m=Math.floor(simT/60),s=Math.floor(simT%60);$('clk').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  $('mVeh').textContent=cars.length;
+  const sp=cars.length?cars.reduce((a,c)=>a+c.v,0)/cars.length*3.6:0;$('mSpd').textContent=sp.toFixed(0)+' km/h';
+  $('mQ').textContent=cars.filter(c=>c.v<1).length;
+  $('mWait').textContent=trips.length?(trips.reduce((a,t)=>a+t.wait,0)/trips.length).toFixed(1)+' s':'–';
+  $('mV2V').textContent=fmt(rates.v2v);$('mV2I').textContent=fmt(rates.v2i);$('mV2X').textContent=fmt(rates.v2x);$('mTr').textContent=tripsDone;
+  const amb=cars.filter(c=>c.amb);
+  if(!amb.length)$('ambs').textContent='No ambulance active. The hospital is at the east gate.';
+  else{$('ambs').innerHTML='';amb.forEach(c=>{const nx=c.route&&nodes[c.mode==='road'?c.b:c.next];const d=document.createElement('div');
+    const sig=nx&&nx.sig?(nx.sig.pre!==null?'pre-empted green':light(nx,axisOf(c.mode==='road'?c.a:c.b,nx.id))==='G'?'green':'red'):'';
+    d.innerHTML='<b></b> · <span></span>';d.children[0].textContent=c.id;d.children[1].textContent=(c.v*3.6).toFixed(0)+' km/h · '+(simT-c.born).toFixed(0)+' s elapsed · next '+(nx?nx.name+(sig?' ('+sig+')':''):'—')+' · comms: '+commLabel();$('ambs').appendChild(d);});}
+  if(selected)showSel();
+  drawChart();
+}
+function showSel(){const c=selected,el=$('sel');el.hidden=false;
+  const from=nodes[c.mode==='road'?c.a:c.b].name,to=nodes[c.mode==='road'?c.b:c.next].name;
+  const state=c.yield?(comm.v2x?'Yielding to ambulance (V2X alert)':comm.v2v?'Yielding to ambulance (V2V beacon)':'Yielding to ambulance (heard siren)'):c.honk>0?'Honking':c.daw>0?'Slowing suddenly':c.v<1?'Queued':c.mode==='turn'?'Crossing junction':'Moving';
+  const rows=[['Type',VT[c.type].name],['Driver',c.amb?'Emergency driver':comm.v2v?'Connected (V2V)':'Human, no communication'],['Speed',(c.v*3.6).toFixed(0)+' km/h'],['Link',from+' → '+to],['State',state],['V2V neighbours',c.nbN],['Waiting so far',c.wait.toFixed(1)+' s'],['Stops',c.stops]];
+  if(c.amb&&c.route)rows.push(['Route',c.route.slice(1).map(i=>nodes[i].name).join(' → ')]);
+  el.innerHTML='<h3></h3><dl>'+rows.map(()=>'<dt></dt><dd></dd>').join('')+'</dl>';el.querySelector('h3').textContent=c.id;
+  const dts=el.querySelectorAll('dt'),dds=el.querySelectorAll('dd');rows.forEach((r,i)=>{dts[i].textContent=r[0];dds[i].textContent=r[1];});}
+
+const ch=$('chart'),cx=ch.getContext('2d');
+function drawChart(){const W=ch.clientWidth,Hh=ch.clientHeight;if(!W)return;const dpr=Math.min(window.devicePixelRatio||1,2);
+  if(ch.width!==W*dpr){ch.width=W*dpr;ch.height=Hh*dpr;}cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,Hh);
+  cx.strokeStyle='#24304d';cx.lineWidth=1;for(let i=0;i<=3;i++){const y=6+i*(Hh-12)/3;cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke();}
+  if(hist.length<2)return;const mq=Math.max(5,...hist.map(h=>h[0])),ms=Math.max(20,...hist.map(h=>h[1]));
+  [[0,'#ffc24b',mq],[1,'#38e1ff',ms]].forEach(([k,col,mx])=>{cx.strokeStyle=col;cx.lineWidth=2;cx.beginPath();
+    hist.forEach((h,i)=>{const x=i/179*W,y=Hh-6-(h[k]/mx)*(Hh-12);i?cx.lineTo(x,y):cx.moveTo(x,y);});cx.stroke();});
+  cx.fillStyle='#97a3bf';cx.font='11px Inter,sans-serif';cx.fillText('max '+mq+' veh · '+ms.toFixed(0)+' km/h',4,14);}
+
+function renderTrips(){if(!ambTrips.length)return;
+  const w=$('tripsWrap');w.innerHTML='<table><thead><tr><th>ID</th><th>Comms</th><th>Signals</th><th class="n">Time</th><th class="n">Stops</th></tr></thead><tbody></tbody></table>';
+  const tb=w.querySelector('tbody');ambTrips.slice().reverse().forEach(t=>{const tr=document.createElement('tr');[t.id,t.pri,t.sig,t.time.toFixed(1)+' s',t.stops].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i>2)td.className='n';tr.appendChild(td);});tb.appendChild(tr);});
+  const avg=p=>{const a=ambTrips.filter(t=>t.pri===p);return a.length?a.reduce((s,t)=>s+t.time,0)/a.length:null;};
+  const g=avg('All on'),b=avg('All off');
+  $('cmp').textContent=g&&b?'All communication on: avg '+g.toFixed(1)+' s vs all off: '+b.toFixed(1)+' s, '+((1-g/b)*100).toFixed(0)+'% faster':g?'All on: avg '+g.toFixed(1)+' s. Untick the automatic switch, set all off and dispatch again to compare.':b?'All off: avg '+b.toFixed(1)+' s. Switch all on and dispatch again to compare.':'';}
+
+$('copy').onclick=()=>{const csv='id,communication,signal_control,trip_time_s,stops,wait_s\n'+ambTrips.map(t=>[t.id,t.pri,t.sig,t.time.toFixed(2),t.stops,t.wait.toFixed(2)].join(',')).join('\n');
+  try{navigator.clipboard.writeText(csv).then(()=>$('copied').textContent='Copied',()=>$('copied').textContent='Copy blocked by the browser');}catch(e){$('copied').textContent='Copy blocked by the browser';}};
+$('play').onclick=()=>{paused=!paused;$('play').textContent=paused?'Play':'Pause';$('stt').textContent=paused?'Paused':'Running';};
+$('reset').onclick=()=>{cars.slice().forEach(removeCar);pendingAmb=0;if(savedComm){const sv=savedComm;savedComm=null;['v2v','v2i','v2x'].forEach(k=>setComm(k,sv[k],true));}trips.length=0;tripsDone=0;hist.length=0;simT=0;lastDisp=-999;prevPre=new Set();logs.length=0;log('Twin reset');prefill(Math.round(density*.7));};
+$('spd').oninput=e=>{speed=+e.target.value;$('spdv').textContent=speed.toFixed(1)+'×';};
+const setD=v=>{density=+v;$('dens').value=v;$('densv').textContent=v;};
+$('dens').oninput=e=>setD(e.target.value);
+document.querySelectorAll('.pres button').forEach(b=>b.onclick=()=>{setD(b.dataset.d);log('Scenario: '+b.textContent+' ('+b.dataset.d+' vehicles)');});
+document.querySelectorAll('#sigmode button').forEach(b=>b.onclick=()=>{adaptive=b.dataset.m==='adapt';document.querySelectorAll('#sigmode button').forEach(x=>x.setAttribute('aria-pressed',x===b));log('Signal control → '+(adaptive?'Adaptive (V2I queue-based)':'Fixed-time')+(adaptive&&!comm.v2i?'. It takes effect when V2I is on':''));commUI();});
+['v2v','v2i','v2x'].forEach(k=>$('c'+k).onchange=e=>setComm(k,e.target.checked));
+$('allOn').onclick=()=>{['v2v','v2i','v2x'].forEach(k=>setComm(k,true,true));log('All communication switched on manually','i');};
+$('allOff').onclick=()=>{['v2v','v2i','v2x'].forEach(k=>setComm(k,false,true));savedComm=null;log('All communication switched off manually: back to normal traffic','x');};
+$('autoComm').onchange=e=>{autoComm=e.target.checked;log('Automatic switch-on for ambulances '+(autoComm?'enabled':'disabled'));};
+$('auto').onchange=e=>{autoD=e.target.checked;};
+$('disp').onclick=()=>{if(cars.filter(c=>c.amb).length>=2){log('Two ambulances already active');return;}dispatch();};
+document.querySelectorAll('#cam button').forEach(b=>b.onclick=()=>{camMode=b.dataset.v;document.querySelectorAll('#cam button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(CAMS[camMode])setCam(camMode);
+  if(camMode==='follow'&&!cars.some(c=>c.amb))log('No ambulance to follow yet. Dispatch one.');});
+// picking
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=renderer.domElement.getBoundingClientRect();
+  mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,camera);
+  const hit=ray.intersectObjects(cars.map(c=>c.m.body),false)[0];selected=hit?hit.object.userData.car:null;if(!selected){$('sel').hidden=true;selRing.visible=false;}else showSel();});
+
+/* ---------- loop ---------- */
+log('Digital twin online: 9 signals, 9 RSUs, 12 gateways. Communication is off, so traffic behaves normally');commUI();
+prefill(Math.round(density*.7));
+let last=performance.now();
+function loop(now){const real=Math.min(.05,(now-last)/1000);last=now;
+  if(!paused){let left=real*speed;while(left>1e-4){const d=Math.min(.04,left);step(d);left-=d;}}
+  render(real);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
